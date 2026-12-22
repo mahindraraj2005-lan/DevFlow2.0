@@ -99,23 +99,36 @@ npm run dev
 ```
 The app runs on `http://localhost:5173`.
 
+### 4. Quick Launch (Single Command)
+From the repository root (`DevFlow/`), start both the backend (`http://localhost:5000`) and frontend (`http://localhost:5173`) simultaneously:
+```bash
+npm run dev
+```
+
 ---
 
 ## API Endpoints
 
-All `/api/*` routes require the `x-user-email` header.
+All `/api/*` routes (except `/api/health`) require the `x-user-email` header.
 
 | Resource | Endpoints |
 | :--- | :--- |
-| **Projects** | `GET /api/projects`, `POST /api/projects`, `DELETE /api/projects/:id` |
+| **Health** | `GET /api/health` |
+| **Projects** | `GET /api/projects`, `POST /api/projects`, `PUT /api/projects/:id`, `DELETE /api/projects/:id` |
 | **Issues** | `GET /api/issues`, `POST /api/issues`, `PUT /api/issues/:id`, `DELETE /api/issues/:id` |
-| **Deployments** | `GET /api/deployments`, `POST /api/deployments`, `DELETE /api/deployments/:id` |
-| **Services** | `GET /api/services`, `POST /api/services`, `DELETE /api/services/:id` |
+| **Deployments** | `GET /api/deployments`, `POST /api/deployments`, `PUT /api/deployments/:id`, `DELETE /api/deployments/:id` |
+| **Services** | `GET /api/services`, `POST /api/services`, `PUT /api/services/:id`, `POST /api/services/:id/check`, `DELETE /api/services/:id` |
 
 ---
 
 ## Scripts
 
+- **Root (`DevFlow/`):**
+  - `npm run dev` — Starts both backend (`server/`) and frontend (`client/vite-project/`) simultaneously
+  - `npm run server` — Starts backend only
+  - `npm run client` — Starts frontend only
+  - `npm run build` — Builds frontend production bundle
+  - `npm run lint` — Runs frontend `oxlint`
 - **Backend (`server/`):** `npm start` — Starts `server.js` on port `5000`
 - **Frontend (`client/vite-project/`):**
   - `npm run dev` — Starts Vite development server (`http://localhost:5173`)

@@ -8,7 +8,9 @@ router.use(userScope);
 
 router.get("/", async (req, res) => {
   try {
-    const deployments = await Deployment.find({ userEmail: req.userEmail }).populate("project");
+    const deployments = await Deployment.find({ userEmail: req.userEmail })
+      .populate("project")
+      .sort({ deployedAt: -1 });
     res.json(deployments);
   } catch (err) {
     res.status(500).json({ message: err.message });
@@ -23,14 +25,42 @@ router.post("/", async (req, res) => {
     const deployment = new Deployment({
       userEmail: req.userEmail,
       project: req.body.project,
-      version: req.body.version,
+      version: typeof req.body.version === "string" ? req.body.version.trim() : "",
       stage: req.body.stage,
       status: req.body.status,
     });
     const newDeployment = await deployment.save();
+    await newDeployment.populate("project");
     res.status(201).json(newDeployment);
   } catch (err) {
     res.status(400).json({ message: err.message });
+  }
+});
+
+router.put("/:id", async (req, res) => {
+  try {
+    const { userEmail: _ignored, ...updates } = req.body || {};
+    if (updates.project) {
+      const ownProject = await Project.findOne({ _id: updates.project, userEmail: req.userEmail });
+      if (!ownProject) return res.status(404).json({ message: "Project not found" });
+    }
+    if (typeof updates.version === "string") {
+      updates.version = updates.version.trim();
+      if (!updates.version) return res.status(400).json({ message: "Version cannot be empty" });
+    }
+    if (updates.stage || updates.status) {
+      updates.deployedAt = new Date();
+    }
+
+    const updated = await Deployment.findOneAndUpdate(
+      { _id: req.params.id, userEmail: req.userEmail },
+      updates,
+      { new: true, runValidators: true }
+    ).populate("project");
+    if (!updated) return res.status(404).json({ message: "Deployment not found" });
+    res.json(updated);
+  } catch (e) {
+    res.status(400).json({ message: e.message });
   }
 });
 

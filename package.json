@@ -4,7 +4,11 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "dev": "vite",
+    "dev": "node scripts/dev.js",
+    "server": "npm start --prefix server",
+    "client": "npm run dev --prefix client/vite-project",
+    "build": "npm run build --prefix client/vite-project",
+    "lint": "npm run lint --prefix client/vite-project",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],

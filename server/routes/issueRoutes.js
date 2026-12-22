@@ -8,7 +8,9 @@ router.use(userScope);
 
 router.get("/", async (req, res) => {
   try {
-    const issues = await Issue.find({ userEmail: req.userEmail }).populate("project");
+    const issues = await Issue.find({ userEmail: req.userEmail })
+      .populate("project")
+      .sort({ createdAt: -1 });
     res.json(issues);
   } catch (err) {
     res.status(500).json({ message: err.message });
@@ -22,13 +24,14 @@ router.post("/", async (req, res) => {
 
     const issue = new Issue({
       userEmail: req.userEmail,
-      title: req.body.title,
-      description: req.body.description,
+      title: typeof req.body.title === "string" ? req.body.title.trim() : "",
+      description: typeof req.body.description === "string" ? req.body.description.trim() : "",
       priority: req.body.priority,
       status: req.body.status,
       project: req.body.project,
     });
     const newIssue = await issue.save();
+    await newIssue.populate("project");
     res.status(201).json(newIssue);
   } catch (err) {
     res.status(400).json({ message: err.message });
@@ -38,11 +41,23 @@ router.post("/", async (req, res) => {
 router.put("/:id", async (req, res) => {
   try {
     const { userEmail: _ignored, ...updates } = req.body || {};
+    if (updates.project) {
+      const ownProject = await Project.findOne({ _id: updates.project, userEmail: req.userEmail });
+      if (!ownProject) return res.status(404).json({ message: "Project not found" });
+    }
+    if (typeof updates.title === "string") {
+      updates.title = updates.title.trim();
+      if (!updates.title) return res.status(400).json({ message: "Title cannot be empty" });
+    }
+    if (typeof updates.description === "string") {
+      updates.description = updates.description.trim();
+    }
+
     const issue = await Issue.findOneAndUpdate(
       { _id: req.params.id, userEmail: req.userEmail },
       updates,
-      { new: true }
-    );
+      { new: true, runValidators: true }
+    ).populate("project");
     if (!issue) return res.status(404).json({ message: "Issue not found" });
     res.json(issue);
   } catch (e) {

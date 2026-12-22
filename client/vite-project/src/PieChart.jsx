@@ -3,34 +3,9 @@ import { useState } from "react";
 const COLORS = {
   Critical: "#ef4444",
   High: "#f59e0b",
-  Medium: "#4f46e5",
-  Low: "#22c55e",
+  Medium: "#3b82f6",
+  Low: "#10b981",
 };
-
-const css = `
-.slice {
-  cursor: pointer;
-  transform-origin: 105px 105px;
-  transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.25s ease, filter 0.25s ease;
-}
-.slice:hover { opacity: 0.9; }
-.legend-row {
-  padding: 8px 10px;
-  border-radius: 10px;
-  cursor: pointer;
-  transition: transform 0.25s ease, background 0.25s ease, box-shadow 0.25s ease;
-}
-.legend-row:hover {
-  transform: translateY(-3px);
-  background: rgba(139, 92, 246, 0.18);
-  box-shadow: 0 6px 16px rgba(0,0,0,0.2);
-}
-.legend-row.active {
-  background: rgba(139, 92, 246, 0.28);
-  box-shadow: 0 6px 16px rgba(0,0,0,0.25);
-  transform: translateY(-2px);
-}
-`;
 
 const CX = 105;
 const CY = 105;
@@ -89,11 +64,21 @@ export default function PieChart({ issues = [] }) {
   const activePart = parts.find((p) => p.k === active);
 
   return (
-    <div className="panel" style={{ marginTop: 18 }}>
-      <style>{css}</style>
-      <h3 style={{ marginBottom: 20 }}>Issues by Priority</h3>
-      <div style={{ display: "flex", alignItems: "center", gap: 40, flexWrap: "wrap" }}>
-        <div style={{ position: "relative", width: 210, height: 210 }}>
+    <div className="panel panel-gold">
+      <div className="panel-header">
+        <div>
+          <h3 className="panel-title">Issues by Severity Priority</h3>
+          <small>Click a slice or priority row to isolate metrics</small>
+        </div>
+        {active && (
+          <button type="button" className="btn-secondary btn-sm" onClick={() => setActive(null)}>
+            Reset Selection
+          </button>
+        )}
+      </div>
+
+      <div style={{ display: "flex", alignItems: "center", gap: 36, flexWrap: "wrap" }}>
+        <div style={{ position: "relative", width: 210, height: 210, flexShrink: 0 }}>
           <svg width="210" height="210" viewBox="0 0 210 210" style={{ overflow: "visible" }}>
             {total === 0 ? (
               <circle
@@ -101,7 +86,7 @@ export default function PieChart({ issues = [] }) {
                 cy={CY}
                 r={(R + r) / 2}
                 fill="none"
-                stroke="#e5e9f2"
+                stroke="rgba(142, 164, 202, 0.16)"
                 strokeWidth={R - r}
               />
             ) : (
@@ -114,14 +99,18 @@ export default function PieChart({ issues = [] }) {
                     d={p.d}
                     fill={COLORS[p.k]}
                     fillRule="evenodd"
-                    className="slice"
                     onClick={() => setActive(isSelected ? null : p.k)}
                     style={{
+                      cursor: "pointer",
+                      transformOrigin: "105px 105px",
+                      transition: "transform 0.25s ease, opacity 0.22s ease",
                       transform: isSelected
-                        ? `translate(${p.dx}px, ${p.dy}px) scale(1.08)`
+                        ? `translate(${p.dx}px, ${p.dy}px) scale(1.07)`
                         : "translate(0px, 0px) scale(1)",
-                      opacity: active && !isSelected ? 0.55 : 1,
-                      filter: isSelected ? "drop-shadow(0 8px 14px rgba(0,0,0,0.22))" : "none",
+                      opacity: active && !isSelected ? 0.45 : 1,
+                      filter: isSelected
+                        ? "drop-shadow(0 8px 18px rgba(212, 175, 55, 0.26))"
+                        : "none",
                     }}
                   />
                 );
@@ -140,48 +129,66 @@ export default function PieChart({ issues = [] }) {
               pointerEvents: "none",
             }}
           >
-            <span style={{ fontSize: 32, fontWeight: 700 }}>
+            <span className="tabular" style={{ fontSize: 32, fontWeight: 800, color: "var(--text)" }}>
               {activePart ? activePart.n : total}
             </span>
-            <span style={{ fontSize: 12, color: "#64748b" }}>
+            <span style={{ fontSize: 12, color: "var(--muted)" }}>
               {activePart ? activePart.k : "Total Issues"}
             </span>
           </div>
         </div>
 
-        <div style={{ flex: 1, minWidth: 240 }}>
+        <div style={{ flex: 1, minWidth: 230, display: "grid", gap: 8 }}>
           {parts.map((p) => {
             const isSelected = active === p.k;
             return (
-              <div
+              <button
                 key={p.k}
-                className={`legend-row ${isSelected ? "active" : ""}`}
+                type="button"
                 onClick={() => p.n > 0 && setActive(isSelected ? null : p.k)}
+                style={{
+                  width: "100%",
+                  display: "block",
+                  textAlign: "left",
+                  padding: "10px 12px",
+                  borderRadius: 10,
+                  background: isSelected ? "rgba(212, 175, 55, 0.14)" : "rgba(15, 31, 68, 0.45)",
+                  border: `1px solid ${isSelected ? "var(--gold)" : "var(--line-soft)"}`,
+                  color: "var(--text)",
+                }}
               >
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 14 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}>
                   <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
                     <span
                       style={{ width: 10, height: 10, borderRadius: 3, background: COLORS[p.k] }}
                     />
                     {p.k}
                   </span>
-                  <b>
+                  <strong className="tabular">
                     {p.n}{" "}
-                    <span style={{ color: "#94a3b8", fontWeight: 400 }}>({p.pct}%)</span>
-                  </b>
+                    <span style={{ color: "var(--muted)", fontWeight: 400 }}>({p.pct}%)</span>
+                  </strong>
                 </div>
-                <div style={{ height: 6, background: "#eef2f7", borderRadius: 6, marginTop: 6 }}>
+                <div
+                  style={{
+                    height: 6,
+                    background: "rgba(142, 164, 202, 0.15)",
+                    borderRadius: 6,
+                    marginTop: 7,
+                    overflow: "hidden",
+                  }}
+                >
                   <div
                     style={{
                       width: `${p.pct}%`,
                       height: "100%",
                       background: COLORS[p.k],
                       borderRadius: 6,
-                      transition: "width 0.6s ease",
+                      transition: "width 0.5s ease",
                     }}
                   />
                 </div>
-              </div>
+              </button>
             );
           })}
         </div>

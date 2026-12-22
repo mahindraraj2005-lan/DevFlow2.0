@@ -58,6 +58,14 @@ app.post('/logs', async (req, res) => {
   }
 });
 
+app.get('/api/health', (_req, res) => {
+  res.json({
+    status: 'ok',
+    db: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected',
+    timestamp: new Date().toISOString(),
+  });
+});
+
 // Add these routes below your existing routes in index.js
 app.use('/api/projects', projectRoutes);
 app.use('/api/issues', issueRoutes);

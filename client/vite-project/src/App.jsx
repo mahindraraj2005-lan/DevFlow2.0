@@ -1,39 +1,54 @@
 import { useEffect, useRef, useState } from "react";
-import { NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
-import axios from "axios";
+import { NavLink, Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import "./App.css";
+import { useDevFlow } from "./context/useDevFlow";
+import { timeAgo } from "./utils/format";
+import {
+  ActivityIcon,
+  AlertTriangleIcon,
+  BellIcon,
+  BrandLogoIcon,
+  BugIcon,
+  ChartIcon,
+  DashboardIcon,
+  FolderIcon,
+  LogoutIcon,
+  RefreshIcon,
+  RocketIcon,
+  SettingsIcon,
+  ShieldIcon,
+  SidebarToggleIcon,
+} from "./components/Icons";
+import ToastContainer from "./components/ToastContainer";
+import SearchBar from "./SearchBar";
+import Login from "./Login";
 import Dashboard from "./Dashboard";
 import Projects from "./project";
 import Issues from "./Issues";
 import Deployments from "./Deployment";
 import Services from "./Service";
-import SearchBar from "./SearchBar";
-import PieChart from "./PieChart";
-import Login from "./Login";
-
-const API = "http://localhost:5000/api";
+import Analytics from "./Analytics";
+import Settings from "./Settings";
 
 export default function App() {
-  const [user, setUser] = useState(() => JSON.parse(localStorage.getItem("user") || "null"));
-  const [issues, setIssues] = useState([]);
-  const [services, setServices] = useState([]);
+  const {
+    user,
+    issues,
+    services,
+    loading,
+    syncing,
+    lastSynced,
+    apiError,
+    toasts,
+    dismissToast,
+    refreshAll,
+    logout,
+  } = useDevFlow();
+
+  const [collapsed, setCollapsed] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const bellRef = useRef(null);
-  const loc = useLocation();
   const nav = useNavigate();
-
-  const loadNotifications = () => {
-    if (!user?.email) return;
-    axios.get(`${API}/issues`).then((r) => setIssues(r.data)).catch(() => {});
-    axios.get(`${API}/services`).then((r) => setServices(r.data)).catch(() => {});
-  };
-
-  useEffect(() => {
-    if (!user?.email) return;
-    axios.get(`${API}/issues`).then((r) => setIssues(r.data)).catch(() => {});
-    axios.get(`${API}/services`).then((r) => setServices(r.data)).catch(() => {});
-    setNotifOpen(false);
-  }, [loc.pathname, user?.email]);
 
   useEffect(() => {
     const onDocClick = (e) => {
@@ -45,143 +60,306 @@ export default function App() {
     return () => document.removeEventListener("mousedown", onDocClick);
   }, []);
 
-  const logout = () => {
-    localStorage.removeItem("user");
-    setIssues([]);
-    setServices([]);
-    setNotifOpen(false);
-    setUser(null);
-  };
-
-  if (!user) return <Login onLogin={setUser} />;
+  if (!user) return <Login />;
 
   const openIssues = issues.filter((i) => i.status !== "Resolved");
   const alertServices = services.filter((s) => s.status !== "Healthy");
-  const open = openIssues.length;
-  const totalAlerts = open + alertServices.length;
+  const downServicesCount = services.filter((s) => s.status === "Down").length;
+  const openCount = openIssues.length;
+  const totalAlerts = openCount + alertServices.length;
   const initial = user.name?.trim()?.[0]?.toUpperCase() || "U";
 
+  const systemDotClass = apiError || downServicesCount > 0
+    ? "down"
+    : alertServices.length > 0
+      ? "warn"
+      : "";
+  const systemLabel = apiError
+    ? "API Offline"
+    : downServicesCount > 0
+      ? `${downServicesCount} Service Down`
+      : alertServices.length > 0
+        ? `${alertServices.length} Warning`
+        : "Systems Operational";
+
   return (
-    <div className="layout" key={user.email}>
-      <aside className="sidebar">
-        <h1 className="logo">♾ DevFlow</h1>
-        <nav className="menu">
-          <NavLink to="/" end>🏠 Dashboard</NavLink>
-          <NavLink to="/projects">📁 Projects</NavLink>
-          <NavLink to="/issues">🐞 Issues {open > 0 && <span className="count">{open}</span>}</NavLink>
-          <NavLink to="/deployments">🚀 Deployments</NavLink>
-          <NavLink to="/services">💚 Services</NavLink>
-          <NavLink to="/analytics">📊 Analytics</NavLink>
-          <NavLink to="/settings">⚙️ Settings</NavLink>
-        </nav>
-        <div className="promo">
-          <b>Build. Deploy. Monitor.</b>
-          Your development workflow, simplified.
+    <div className="app-shell" key={user.email}>
+      <aside className={`sidebar ${collapsed ? "collapsed" : ""}`}>
+        <div className="brand-row">
+          <NavLink to="/" className="brand-link">
+            <BrandLogoIcon size={30} />
+            {!collapsed && (
+              <div className="brand-text">
+                <span className="brand-name">DevFlow</span>
+                <span className="brand-tag">Enterprise Ops</span>
+              </div>
+            )}
+          </NavLink>
+          {!collapsed && (
+            <button
+              type="button"
+              className="btn-icon"
+              onClick={() => setCollapsed(true)}
+              title="Collapse navigation"
+              aria-label="Collapse navigation"
+            >
+              <SidebarToggleIcon size={16} />
+            </button>
+          )}
         </div>
-        <div className="user">
-          <div className="avatar">{initial}</div>
-          <div>{user.name}<br /><small>{user.email}</small></div>
+
+        <div className="nav-section-label">Operations</div>
+        <nav className="nav-menu" aria-label="Main navigation">
+          <NavLink to="/" end className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}>
+            <DashboardIcon size={18} />
+            <span className="nav-label">Dashboard</span>
+          </NavLink>
+          <NavLink to="/projects" className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}>
+            <FolderIcon size={18} />
+            <span className="nav-label">Projects</span>
+          </NavLink>
+          <NavLink to="/issues" className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}>
+            <BugIcon size={18} />
+            <span className="nav-label">Issues</span>
+            {openCount > 0 && <span className="nav-count">{openCount}</span>}
+          </NavLink>
+          <NavLink to="/deployments" className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}>
+            <RocketIcon size={18} />
+            <span className="nav-label">Deployments</span>
+          </NavLink>
+          <NavLink to="/services" className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}>
+            <ActivityIcon size={18} />
+            <span className="nav-label">Services</span>
+          </NavLink>
+        </nav>
+
+        <div className="nav-section-label" style={{ marginTop: 12 }}>
+          Governance
+        </div>
+        <nav className="nav-menu" aria-label="Governance navigation">
+          <NavLink to="/analytics" className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}>
+            <ChartIcon size={18} />
+            <span className="nav-label">Analytics</span>
+          </NavLink>
+          <NavLink to="/settings" className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}>
+            <SettingsIcon size={18} />
+            <span className="nav-label">Settings</span>
+          </NavLink>
+        </nav>
+
+        <div className="sidebar-promo">
+          <div className="sidebar-promo-head">
+            <ShieldIcon size={14} />
+            <span>Isolated Tenant Scope</span>
+          </div>
+          <p>Scoped engineering telemetry, release gates, and portfolio SLA tracking.</p>
+        </div>
+
+        <div className="sidebar-user">
+          <div className="avatar" title={user.name}>
+            {initial}
+          </div>
+          <div className="sidebar-user-meta">
+            <div className="sidebar-user-name">{user.name}</div>
+            <div className="sidebar-user-email">{user.email}</div>
+          </div>
         </div>
       </aside>
-      <div className="main">
+
+      <div className="main-area">
         <header className="topbar">
-          <SearchBar />
-          <div className="wave-wrap">
-            <svg className="wave" viewBox="0 0 400 80" preserveAspectRatio="none">
-              <path d="M0 50 Q50 10 100 40 T200 40 T300 40 T400 30" fill="none" stroke="#a5b4fc" strokeWidth="3" />
-              <path d="M0 65 Q50 25 100 55 T200 55 T300 55 T400 45" fill="none" stroke="#c4b5fd" strokeWidth="2" />
-            </svg>
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-            <div ref={bellRef} style={{ position: "relative" }}>
+          <div className="topbar-left">
+            {collapsed && (
               <button
                 type="button"
-                className="bell-btn"
-                onClick={() => {
-                  if (!notifOpen) loadNotifications();
-                  setNotifOpen((v) => !v);
-                }}
-                aria-label="Notifications"
-                title="Notifications"
+                className="btn-icon"
+                onClick={() => setCollapsed(false)}
+                title="Expand navigation"
+                aria-label="Expand navigation"
               >
-                🔔{totalAlerts > 0 && <b>{totalAlerts}</b>}
+                <SidebarToggleIcon size={16} />
               </button>
+            )}
+            <SearchBar />
+          </div>
+
+          <div className="topbar-right">
+            <div
+              className="status-pill"
+              title={lastSynced ? `Last synced ${timeAgo(lastSynced)}` : "Checking status"}
+            >
+              <span className={`status-dot ${systemDotClass}`} />
+              <span>{systemLabel}</span>
+            </div>
+
+            <button
+              type="button"
+              className="btn-icon"
+              onClick={() => refreshAll(false)}
+              disabled={syncing}
+              title="Synchronize workspace data"
+              aria-label="Synchronize workspace data"
+            >
+              <RefreshIcon
+                size={16}
+                style={{
+                  transition: "transform 0.6s ease",
+                  transform: syncing ? "rotate(360deg)" : "none",
+                }}
+              />
+            </button>
+
+            <div className="bell-wrap" ref={bellRef}>
+              <button
+                type="button"
+                className="btn-icon bell-btn"
+                onClick={() => setNotifOpen((v) => !v)}
+                aria-label="Notifications"
+                title="Open alerts & notifications"
+              >
+                <BellIcon size={17} />
+                {totalAlerts > 0 && <span className="bell-count">{totalAlerts}</span>}
+              </button>
+
               {notifOpen && (
                 <div className="notif-menu">
                   <div className="notif-head">
-                    <b>Notifications ({totalAlerts})</b>
+                    <strong>Active Alerts ({totalAlerts})</strong>
+                    <small>{lastSynced ? `Synced ${timeAgo(lastSynced)}` : ""}</small>
                   </div>
                   {totalAlerts === 0 ? (
-                    <div className="notif-empty">All systems healthy! No open alerts.</div>
+                    <div className="notif-empty">
+                      All systems nominal. No unresolved issues or service alerts.
+                    </div>
                   ) : (
                     <div className="notif-list">
-                      {openIssues.map((iss) => (
-                        <div
+                      {openIssues.slice(0, 8).map((iss) => (
+                        <button
                           key={iss._id}
+                          type="button"
                           className="notif-item"
                           onClick={() => {
                             setNotifOpen(false);
-                            nav("/issues");
+                            nav(`/issues?focus=${encodeURIComponent(iss._id)}`);
                           }}
                         >
-                          <span>🐞 {iss.title}</span>
-                          <small>{iss.priority} · {iss.status}{iss.project?.name ? ` · ${iss.project.name}` : ""}</small>
-                        </div>
+                          <BugIcon size={15} style={{ color: "var(--gold-bright)", marginTop: 2, flexShrink: 0 }} />
+                          <div className="notif-item-meta">
+                            <span className="notif-item-title">{iss.title}</span>
+                            <span className="notif-item-sub">
+                              {iss.priority} · {iss.status}
+                              {iss.project?.name ? ` · ${iss.project.name}` : ""}
+                            </span>
+                          </div>
+                        </button>
                       ))}
                       {alertServices.map((srv) => (
-                        <div
+                        <button
                           key={srv._id}
+                          type="button"
                           className="notif-item"
                           onClick={() => {
                             setNotifOpen(false);
-                            nav("/services");
+                            nav(`/services?focus=${encodeURIComponent(srv._id)}`);
                           }}
                         >
-                          <span>⚙️ {srv.name}</span>
-                          <small style={{ color: "#fda4af" }}>Service {srv.status}</small>
-                        </div>
+                          <AlertTriangleIcon
+                            size={15}
+                            style={{
+                              color: srv.status === "Down" ? "var(--red)" : "var(--amber)",
+                              marginTop: 2,
+                              flexShrink: 0,
+                            }}
+                          />
+                          <div className="notif-item-meta">
+                            <span className="notif-item-title">{srv.name}</span>
+                            <span className="notif-item-sub">Service {srv.status}</span>
+                          </div>
+                        </button>
                       ))}
                     </div>
                   )}
                 </div>
               )}
             </div>
-            <button onClick={logout} style={{ padding: "6px 14px" }}>Logout</button>
-            <div className="avatar">{initial}</div>
+
+            <button type="button" className="btn-secondary btn-sm" onClick={logout}>
+              <LogoutIcon size={15} />
+              <span className="logout-text">Sign Out</span>
+            </button>
           </div>
         </header>
+
         <main className="content">
-          <Routes>
-            <Route path="/" element={<Dashboard />} />
-            <Route path="/projects" element={<Projects />} />
-            <Route path="/issues" element={<Issues />} />
-            <Route path="/deployments" element={<Deployments />} />
-            <Route path="/services" element={<Services />} />
-            <Route path="/analytics" element={<div><h2>Analytics</h2><PieChart issues={issues} /></div>} />
-            <Route
-              path="/settings"
-              element={
-                <div>
-                  <h2>Settings</h2>
-                  <div className="panel">
-                    <p><b>Name:</b> {user.name}</p>
-                    <p><b>Email:</b> {user.email}</p>
-                    <button onClick={logout}>Sign out</button>
-                  </div>
-                </div>
-              }
-            />
-          </Routes>
+          {apiError && (
+            <div className="alert-banner">
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <AlertTriangleIcon size={17} />
+                <span>
+                  Backend connection warning: {apiError}. Ensure the DevFlow API server is running on
+                  port 5000.
+                </span>
+              </div>
+              <button type="button" className="btn-secondary btn-sm" onClick={() => refreshAll(false)}>
+                Retry
+              </button>
+            </div>
+          )}
+
+          {loading ? (
+            <div className="panel" style={{ textAlign: "center", padding: 48 }}>
+              <p style={{ color: "var(--gold-bright)", fontWeight: 700 }}>
+                Initializing Executive Workspace...
+              </p>
+              <small>Synchronizing projects, issues, pipelines, and service telemetry</small>
+            </div>
+          ) : (
+            <Routes>
+              <Route path="/" element={<Dashboard />} />
+              <Route path="/projects" element={<Projects />} />
+              <Route path="/issues" element={<Issues />} />
+              <Route path="/deployments" element={<Deployments />} />
+              <Route path="/services" element={<Services />} />
+              <Route path="/analytics" element={<Analytics />} />
+              <Route path="/settings" element={<Settings />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          )}
         </main>
 
-        <nav className="bottomnav">
-          <NavLink to="/" end><span>🏠</span>Home</NavLink>
-          <NavLink to="/projects"><span>📁</span>Projects</NavLink>
-          <NavLink to="/issues"><span>🐞</span>Issues</NavLink>
-          <NavLink to="/deployments"><span>🚀</span>Deploy</NavLink>
-          <NavLink to="/services"><span>💚</span>Services</NavLink>
+        <nav className="bottomnav" aria-label="Mobile navigation">
+          <NavLink to="/" end>
+            <DashboardIcon size={18} />
+            <span>Home</span>
+          </NavLink>
+          <NavLink to="/projects">
+            <FolderIcon size={18} />
+            <span>Projects</span>
+          </NavLink>
+          <NavLink to="/issues">
+            <BugIcon size={18} />
+            <span>Issues</span>
+          </NavLink>
+          <NavLink to="/deployments">
+            <RocketIcon size={18} />
+            <span>Deploy</span>
+          </NavLink>
+          <NavLink to="/services">
+            <ActivityIcon size={18} />
+            <span>Services</span>
+          </NavLink>
+          <NavLink to="/analytics">
+            <ChartIcon size={18} />
+            <span>Analytics</span>
+          </NavLink>
+          <NavLink to="/settings">
+            <SettingsIcon size={18} />
+            <span>Settings</span>
+          </NavLink>
         </nav>
       </div>
+
+      <ToastContainer toasts={toasts} onDismiss={dismissToast} />
     </div>
   );
 }

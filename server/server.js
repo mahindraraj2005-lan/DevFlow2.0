@@ -7,6 +7,14 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
+app.get("/api/health", (_req, res) => {
+  res.json({
+    status: "ok",
+    db: mongoose.connection.readyState === 1 ? "connected" : "disconnected",
+    timestamp: new Date().toISOString(),
+  });
+});
+
 app.use("/api/projects", require("./routes/projectRoutes"));
 app.use("/api/issues", require("./routes/issueRoutes"));
 app.use("/api/deployments", require("./routes/deployRoutes"));
